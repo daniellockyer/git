@@ -4022,11 +4022,13 @@ static void builtin_diff(const char *name_a,
 		xpp.anchors_nr = o->anchors_nr;
 		xecfg.ctxlen = o->context;
 		xecfg.interhunkctxlen = o->interhunkcontext;
-		xecfg.flags = XDL_EMIT_FUNCNAMES;
-		if (o->flags.funccontext)
-			xecfg.flags |= XDL_EMIT_FUNCCONTEXT;
-		if (pe)
-			xdiff_set_find_func(&xecfg, pe->pattern, pe->cflags);
+		if (o->file) {
+			xecfg.flags = XDL_EMIT_FUNCNAMES;
+			if (o->flags.funccontext)
+				xecfg.flags |= XDL_EMIT_FUNCCONTEXT;
+			if (pe)
+				xdiff_set_find_func(&xecfg, pe->pattern, pe->cflags);
+		}
 
 		diffopts = getenv("GIT_DIFF_OPTS");
 		if (!diffopts)
