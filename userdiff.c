@@ -4,6 +4,7 @@
 #include "git-compat-util.h"
 #include "config.h"
 #include "userdiff.h"
+#include "xdiff-interface.h"
 #include "attr.h"
 #include "strbuf.h"
 #include "environment.h"
@@ -442,6 +443,8 @@ static int parse_funcname(struct userdiff_funcname *f, const char *k,
 {
 	f->pattern = NULL;
 	FREE_AND_NULL(f->pattern_owned);
+	xdiff_free_find_func(f->find_func_regs);
+	f->find_func_regs = NULL;
 	if (git_config_string(&f->pattern_owned, k, v) < 0)
 		return -1;
 	f->pattern = f->pattern_owned;

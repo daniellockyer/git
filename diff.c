@@ -3698,7 +3698,7 @@ int diff_filespec_is_binary(struct repository *r,
 	return one->is_binary;
 }
 
-static const struct userdiff_funcname *
+static struct userdiff_funcname *
 diff_funcname_pattern(struct diff_options *o, struct diff_filespec *one)
 {
 	diff_filespec_load_driver(one, o->repo->index);
@@ -3981,7 +3981,7 @@ static void builtin_diff(const char *name_a,
 		xdemitconf_t xecfg;
 		struct emit_callback ecbdata;
 		unsigned ws_rule;
-		const struct userdiff_funcname *pe;
+		struct userdiff_funcname *pe;
 
 		if (must_show_header) {
 			emit_diff_symbol(o, DIFF_SYMBOL_HEADER,
@@ -4026,8 +4026,12 @@ static void builtin_diff(const char *name_a,
 			xecfg.flags = XDL_EMIT_FUNCNAMES;
 			if (o->flags.funccontext)
 				xecfg.flags |= XDL_EMIT_FUNCCONTEXT;
-			if (pe)
-				xdiff_set_find_func(&xecfg, pe->pattern, pe->cflags);
+			if (pe) {
+				if (!pe->find_func_regs)
+					pe->find_func_regs = xdiff_compile_find_func(
+						pe->pattern, pe->cflags);
+				xdiff_use_find_func(&xecfg, pe->find_func_regs);
+			}
 		}
 
 		diffopts = getenv("GIT_DIFF_OPTS");
@@ -4108,7 +4112,6 @@ static void builtin_diff(const char *name_a,
 			free(mf1.ptr);
 		if (textconv_two)
 			free(mf2.ptr);
-		xdiff_clear_find_func(&xecfg);
 	}
 
  free_ab_and_return:
