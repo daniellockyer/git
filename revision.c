@@ -779,14 +779,8 @@ static int check_maybe_different_in_bloom_filter(struct rev_info *revs,
 static int rev_compare_tree(struct rev_info *revs,
 			    struct commit *parent, struct commit *commit, int nth_parent)
 {
-	struct tree *t1 = repo_get_commit_tree(the_repository, parent);
-	struct tree *t2 = repo_get_commit_tree(the_repository, commit);
+	struct tree *t1, *t2;
 	int bloom_ret = 1;
-
-	if (!t1)
-		return REV_TREE_NEW;
-	if (!t2)
-		return REV_TREE_OLD;
 
 	if (revs->simplify_by_decoration) {
 		/*
@@ -813,6 +807,14 @@ static int rev_compare_tree(struct rev_info *revs,
 			return REV_TREE_SAME;
 	}
 
+	t1 = repo_get_commit_tree(the_repository, parent);
+	t2 = repo_get_commit_tree(the_repository, commit);
+
+	if (!t1)
+		return REV_TREE_NEW;
+	if (!t2)
+		return REV_TREE_OLD;
+
 	tree_difference = REV_TREE_SAME;
 	revs->pruning.flags.has_changes = 0;
 	diff_tree_oid(&t1->object.oid, &t2->object.oid, "", &revs->pruning);
@@ -827,17 +829,18 @@ static int rev_compare_tree(struct rev_info *revs,
 static int rev_same_tree_as_empty(struct rev_info *revs, struct commit *commit,
 				  int nth_parent)
 {
-	struct tree *t1 = repo_get_commit_tree(the_repository, commit);
+	struct tree *t1;
 	int bloom_ret = -1;
-
-	if (!t1)
-		return 0;
 
 	if (!nth_parent && revs->bloom_keyvecs_nr) {
 		bloom_ret = check_maybe_different_in_bloom_filter(revs, commit);
 		if (!bloom_ret)
 			return 1;
 	}
+
+	t1 = repo_get_commit_tree(the_repository, commit);
+	if (!t1)
+		return 0;
 
 	tree_difference = REV_TREE_SAME;
 	revs->pruning.flags.has_changes = 0;
@@ -975,7 +978,7 @@ static void try_to_simplify_commit(struct rev_info *revs, struct commit *commit)
 	if (!revs->prune)
 		return;
 
-	if (!repo_get_commit_tree(the_repository, commit))
+	if (!commit->object.parsed)
 		return;
 
 	if (!commit->parents) {
