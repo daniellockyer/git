@@ -2317,7 +2317,7 @@ static int try_partial_reuse(struct bitmap_index *bitmap_git,
 
 		offset_to_pack_pos(pack->p, base_offset, &base_pos);
 
-		if (bitmap_is_midx(bitmap_git)) {
+		if (pack->bitmap_pos) {
 			/*
 			 * Cross-pack deltas are rejected for now, but could
 			 * theoretically be supported in the future.
@@ -2424,7 +2424,12 @@ static void reuse_partial_packfile_from_bitmap_1(struct bitmap_index *bitmap_git
 			if (bit_pos >= pack->bitmap_pos + pack->bitmap_nr)
 				goto done;
 
-			if (bitmap_is_midx(bitmap_git)) {
+			/*
+			 * The preferred pack comes first in pseudo-pack
+			 * order and wins all ties, so its bit positions
+			 * are already pack positions.
+			 */
+			if (pack->bitmap_pos) {
 				uint32_t midx_pos;
 
 				midx_pos = pack_pos_to_midx(bitmap_git->midx, bit_pos);
