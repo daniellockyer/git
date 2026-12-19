@@ -248,13 +248,11 @@ static long ff_regexp(const char *line, long len,
 	return result;
 }
 
-void xdiff_set_find_func(xdemitconf_t *xecfg, const char *value, int cflags)
+struct ff_regs *xdiff_compile_find_func(const char *value, int cflags)
 {
 	int i;
-	struct ff_regs *regs;
+	struct ff_regs *regs = xmalloc(sizeof(*regs));
 
-	xecfg->find_func = ff_regexp;
-	regs = xecfg->find_func_priv = xmalloc(sizeof(struct ff_regs));
 	for (i = 0, regs->nr = 1; value[i]; i++)
 		if (value[i] == '\n')
 			regs->nr++;
@@ -282,18 +280,34 @@ void xdiff_set_find_func(xdemitconf_t *xecfg, const char *value, int cflags)
 		free(buffer);
 		value = ep ? ep + 1 : NULL;
 	}
+	return regs;
+}
+
+void xdiff_free_find_func(struct ff_regs *regs)
+{
+	if (!regs)
+		return;
+	for (int i = 0; i < regs->nr; i++)
+		regfree(&regs->array[i].re);
+	free(regs->array);
+	free(regs);
+}
+
+void xdiff_use_find_func(xdemitconf_t *xecfg, struct ff_regs *regs)
+{
+	xecfg->find_func = ff_regexp;
+	xecfg->find_func_priv = regs;
+}
+
+void xdiff_set_find_func(xdemitconf_t *xecfg, const char *value, int cflags)
+{
+	xdiff_use_find_func(xecfg, xdiff_compile_find_func(value, cflags));
 }
 
 void xdiff_clear_find_func(xdemitconf_t *xecfg)
 {
 	if (xecfg->find_func) {
-		int i;
-		struct ff_regs *regs = xecfg->find_func_priv;
-
-		for (i = 0; i < regs->nr; i++)
-			regfree(&regs->array[i].re);
-		free(regs->array);
-		free(regs);
+		xdiff_free_find_func(xecfg->find_func_priv);
 		xecfg->find_func = NULL;
 		xecfg->find_func_priv = NULL;
 	}

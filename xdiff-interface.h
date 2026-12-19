@@ -51,6 +51,10 @@ void read_mmblob(mmfile_t *ptr, struct object_database *odb,
 		 const struct object_id *oid);
 int buffer_is_binary(const char *ptr, unsigned long size);
 
+struct ff_regs;
+struct ff_regs *xdiff_compile_find_func(const char *line, int cflags);
+void xdiff_free_find_func(struct ff_regs *regs);
+void xdiff_use_find_func(xdemitconf_t *xecfg, struct ff_regs *regs);
 void xdiff_set_find_func(xdemitconf_t *xecfg, const char *line, int cflags);
 void xdiff_clear_find_func(xdemitconf_t *xecfg);
 struct config_context;

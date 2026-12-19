@@ -6,10 +6,13 @@
 struct index_state;
 struct repository;
 
+struct ff_regs;
+
 struct userdiff_funcname {
 	const char *pattern;
 	char *pattern_owned;
 	int cflags;
+	struct ff_regs *find_func_regs;
 };
 
 struct external_diff {
