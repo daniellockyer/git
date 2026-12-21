@@ -1244,6 +1244,7 @@ static void write_reused_pack(struct bitmapped_pack *reuse_packfile,
 			      struct hashfile *f)
 {
 	size_t i = reuse_packfile->bitmap_pos / BITS_IN_EWORD;
+	uint32_t skipped = 0;
 	uint32_t offset;
 	off_t pack_start = hashfile_total(f) - sizeof(struct pack_header);
 	struct pack_window *w_curs = NULL;
@@ -1267,15 +1268,9 @@ static void write_reused_pack(struct bitmapped_pack *reuse_packfile,
 				goto done;
 
 			if (reuse_packfile->bitmap_pos) {
-				/*
-				 * When doing multi-pack reuse on a
-				 * non-preferred pack, translate bit positions
-				 * from the MIDX pseudo-pack order back to their
-				 * pack-relative positions before attempting
-				 * reuse.
-				 */
 				struct multi_pack_index *m = reuse_packfile->from_midx;
-				uint32_t midx_pos;
+				struct packed_git *p = reuse_packfile->p;
+				uint32_t midx_pos, relative_pos;
 				off_t pack_ofs;
 
 				if (!m)
@@ -1284,11 +1279,24 @@ static void write_reused_pack(struct bitmapped_pack *reuse_packfile,
 				midx_pos = pack_pos_to_midx(m, pos + offset);
 				pack_ofs = nth_midxed_offset(m, midx_pos);
 
-				if (offset_to_pack_pos(reuse_packfile->p,
-						       pack_ofs, &pack_pos) < 0)
-					BUG("could not find expected object at offset %"PRIuMAX" in pack %s",
-					    (uintmax_t)pack_ofs,
-					    pack_basename(reuse_packfile->p));
+				/*
+				 * Translate non-preferred MIDX positions to
+				 * pack positions. Objects stay in pack order,
+				 * but the MIDX may omit duplicates. Try the
+				 * previous gap before searching again.
+				 */
+				relative_pos = pos + offset -
+					reuse_packfile->bitmap_pos;
+				pack_pos = relative_pos + skipped;
+				if (pack_pos >= p->num_objects ||
+				    pack_pos_to_offset(p, pack_pos) != pack_ofs) {
+					if (offset_to_pack_pos(p, pack_ofs,
+							       &pack_pos) < 0)
+						BUG("could not find expected object at offset %"PRIuMAX" in pack %s",
+						    (uintmax_t)pack_ofs,
+						    pack_basename(p));
+					skipped = pack_pos - relative_pos;
+				}
 			} else {
 				/*
 				 * Can use bit positions directly, even for MIDX
