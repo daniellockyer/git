@@ -78,4 +78,12 @@ test_expect_success 'rev-list use --disk-usage unproperly' '
 	test_cmp err expect
 '
 
+test_expect_success 'write a bitmap spanning multiple packs' '
+	git repack -d &&
+	git multi-pack-index write --bitmap
+'
+
+check_du --objects HEAD
+check_du --objects HEAD~2..HEAD
+
 test_done

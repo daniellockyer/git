@@ -3225,6 +3225,9 @@ static off_t get_disk_usage_for_type(struct bitmap_index *bitmap_git,
 				     enum object_type object_type)
 {
 	struct bitmap *result = bitmap_git->result;
+	struct packed_git *last_pack = NULL;
+	off_t next_offset = 0;
+	uint32_t next_pos = 0;
 	off_t total = 0;
 	struct ewah_or_iterator it;
 	eword_t filter;
@@ -3254,7 +3257,15 @@ static off_t get_disk_usage_for_type(struct bitmap_index *bitmap_git,
 				uint32_t pack_id = nth_midxed_pack_int_id(bitmap_git->midx, midx_pos);
 				struct packed_git *pack = nth_midxed_pack(bitmap_git->midx, pack_id);
 
-				if (offset_to_pack_pos(pack, offset, &pack_pos) < 0) {
+				/*
+				 * We already looked up the next object's offset
+				 * to measure the previous one. Duplicates and
+				 * filtered objects can leave gaps in pack order.
+				 */
+				if (pack == last_pack && offset == next_offset &&
+				    next_pos < pack->num_objects)
+					pack_pos = next_pos;
+				else if (offset_to_pack_pos(pack, offset, &pack_pos) < 0) {
 					struct object_id oid;
 					nth_midxed_object_oid(&oid, bitmap_git->midx, midx_pos);
 
@@ -3264,7 +3275,10 @@ static off_t get_disk_usage_for_type(struct bitmap_index *bitmap_git,
 					    (uintmax_t)offset);
 				}
 
-				total += pack_pos_to_offset(pack, pack_pos + 1) - offset;
+				last_pack = pack;
+				next_pos = pack_pos + 1;
+				next_offset = pack_pos_to_offset(pack, next_pos);
+				total += next_offset - offset;
 			} else {
 				size_t pos = base + offset;
 				total += pack_pos_to_offset(bitmap_git->pack, pos + 1) -
