@@ -266,6 +266,29 @@ test_expect_success 'duplicate objects' '
 	)
 '
 
+test_expect_success 'reuse across several gaps in a non-preferred pack' '
+	git init scattered-duplicates &&
+	(
+		cd scattered-duplicates &&
+		git config pack.allowPackReuse multi &&
+		test_commit_bulk 64 &&
+
+		# Copy scattered blobs into the preferred pack, leaving
+		# several runs of consecutive positions in the other pack.
+		set -- $packdir/pack-*.idx &&
+		git show-index <"$1" >objects &&
+		git rev-parse HEAD:3.t HEAD:17.t HEAD:30.t HEAD:50.t >in &&
+		p=$(git pack-objects $packdir/pack <in) &&
+		git multi-pack-index write --bitmap --preferred-pack=pack-$p.idx &&
+
+		test_pack_objects_reused_all 192 2 &&
+		cut -d" " -f2 objects >expect &&
+		git show-index <got.idx >out &&
+		cut -d" " -f2 out >actual &&
+		test_cmp expect actual
+	)
+'
+
 test_expect_success 'duplicate objects with verbatim reuse' '
 	git init duplicate-objects-verbatim &&
 	(
